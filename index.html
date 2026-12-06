@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Рынок авто">
+<meta name="color-scheme" content="light dark">
+<title>Анализ рынка</title>
+<style>
+:root {
+  --bg: #f2f4f6; --panel: #ffffff; --ink: #15202b; --muted: #5b6875; --line: #d9dee3;
+  --accent: #0d6b6b; --accent-ink: #ffffff; --head: #e8edf0;
+  --ok: #2b7a37; --sold: #a5500c; --gone: #66707a; --warn-bg: #fff1d6; --warn-ink: #7a4b00;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1418; --panel: #172028; --ink: #e6ecf0; --muted: #9aa8b4; --line: #2b3844;
+    --accent: #3fb3b3; --accent-ink: #06201f; --head: #1e2a33;
+    --ok: #6cc47a; --sold: #f0a062; --gone: #9aa4ad; --warn-bg: #3b2d0e; --warn-ink: #f2c46d;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 9px 13px; min-height: 40px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+input, select { width: 100%; min-height: 40px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); font-size: 16px; }   /* 16px — чтобы iOS не увеличивал страницу при вводе */
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* экран пароля */
+#lock { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+#lock form { width: min(360px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+#lock h1 { font-size: 20px; margin: 0 0 4px; }
+#lock p { margin: 0 0 14px; color: var(--muted); }
+#lock label.rem { display: flex; gap: 8px; align-items: center; margin: 10px 0 14px; color: var(--muted); }
+#lock label.rem input { width: auto; min-height: 0; }
+#lockErr { color: #c0392b; min-height: 1.3em; margin: 8px 0 0; font-size: 14px; }
+
+/* шапка */
+header { padding: 14px 14px 6px; }
+header h1 { font-size: 19px; margin: 0; letter-spacing: -.01em; }
+.stamp { margin-top: 2px; color: var(--muted); font-size: 13px; }
+.stamp.old { display: inline-block; background: var(--warn-bg); color: var(--warn-ink); padding: 1px 8px; border-radius: 6px; }
+
+/* статистика */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 14px 0; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; min-width: 0; }
+.tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.tile span { color: var(--muted); font-size: 12px; }
+.tile.ok b { color: var(--ok); } .tile.sold b { color: var(--sold); } .tile.gone b { color: var(--gone); }
+.lines { padding: 8px 14px 0; font-size: 14px; }
+.lines div + div { margin-top: 2px; }
+.lines .muted { color: var(--muted); }
+
+/* управление */
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px 8px; }
+.controls label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.controls .row { grid-column: 1 / -1; display: flex; gap: 8px; }
+.controls .row button { flex: 1; }
+#filters { margin: 0 14px 8px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+#filters .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.fgrid label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.pair { display: flex; gap: 6px; }
+.pair input { min-width: 0; }
+
+/* таблица */
+.count { padding: 6px 14px 4px; color: var(--muted); font-size: 13px; }
+.wrap { margin: 0 14px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+  overflow: auto; max-height: 72vh; -webkit-overflow-scrolling: touch; }
+table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 14px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+th { position: sticky; top: 0; z-index: 2; background: var(--head); font-weight: 600; font-size: 12.5px; }
+td:first-child, th:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel);
+  border-right: 1px solid var(--line); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+th:first-child { z-index: 3; background: var(--head); }
+tbody tr { cursor: pointer; }
+tbody tr:active td { background: var(--head); }
+td.st-активно { color: var(--ok); } td.st-продано { color: var(--sold); } td.st-удалено { color: var(--gone); }
+.more { display: block; margin: 0 14px 28px; width: calc(100% - 28px); }
+.empty { padding: 26px; text-align: center; color: var(--muted); }
+
+/* карточка */
+dialog { width: min(640px, 100vw - 16px); max-height: 92vh; border: 1px solid var(--line); border-radius: 14px; padding: 0;
+  background: var(--panel); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.5); }
+.cardhead { position: sticky; top: 0; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between;
+  padding: 14px 14px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.cardhead h2 { font-size: 17px; margin: 0; }
+.cardhead .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.cardbody { padding: 12px 14px 18px; }
+.cardbody h3 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); font-weight: 600; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.kv div { min-width: 0; }
+.kv small { display: block; color: var(--muted); font-size: 12px; }
+.kv span { overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.ev { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ev:last-child { border-bottom: 0; }
+.ev .evh { display: flex; justify-content: space-between; gap: 10px; }
+.ev .evh span { color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ev .evd { color: var(--muted); overflow-wrap: anywhere; }
+.desc { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.linkrow { display: flex; gap: 8px; margin-top: 16px; }
+.linkrow a { flex: 1; text-align: center; text-decoration: none; background: var(--accent); color: var(--accent-ink);
+  padding: 11px; border-radius: 8px; font-weight: 600; }
+.url { margin-top: 10px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+
+@media (max-width: 420px) { .tile { padding: 6px 6px; } .tile b { font-size: 18px; } .tile span { font-size: 11px; } }
+@media (max-width: 330px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<div id="lock" hidden>
+  <form id="lockForm" autocomplete="off">
+    <h1>Анализ рынка</h1>
+    <p>Данные зашифрованы. Введи пароль, который задан в программе на компьютере.</p>
+    <input id="pw" type="password" placeholder="Пароль" autocomplete="current-password" required>
+    <label class="rem"><input id="remember" type="checkbox" checked> Запомнить на этом телефоне</label>
+    <button class="primary" style="width:100%" type="submit">Открыть</button>
+    <div id="lockErr" role="alert"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <h1>Анализ рынка</h1>
+    <div class="stamp" id="stamp"></div>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+  <div class="lines" id="lines"></div>
+
+  <div class="controls">
+    <div><label for="time">По времени</label><select id="time"></select></div>
+    <div><label for="sort">Сортировать по</label><select id="sort"></select></div>
+    <div class="row">
+      <button id="toggleFilters" type="button">Фильтры</button>
+      <button id="reset" type="button">Сбросить</button>
+    </div>
+  </div>
+
+  <div id="filters" hidden>
+    <p class="hint">Текст: все слова должны встретиться. Год, пробег, объём и мощность: поля «от» и «до»
+      (можно заполнить одно; пробег в км). Остальные числа: <b>&gt;2010</b>, <b>&lt;=8000</b>, <b>2008-2012</b>.
+      Пустое поле — любые значения.</p>
+    <div class="fgrid" id="fgrid"></div>
+  </div>
+
+  <div class="count" id="count"></div>
+  <div class="wrap" id="wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  <button class="more" id="more" type="button" hidden>Показать ещё</button>
+</div>
+
+<dialog id="card">
+  <div class="cardhead">
+    <div><h2 id="cardTitle"></h2><div class="sub" id="cardSub"></div></div>
+    <button id="cardClose" type="button" aria-label="Закрыть">Закрыть</button>
+  </div>
+  <div class="cardbody" id="cardBody"></div>
+</dialog>
+
+<script type="application/json" id="payload">{"enc":1,"it":600000,"s":"LBa7UJoZVK3cGAbwSL71MA==","iv":"wWrvpiuf+9U0Ml2G","ct":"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"}</script>
+<script>
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+var esc = function (s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; });
+};
+var PAGE = 100;
+var D, cars, colIdx = {}, nIdx = {}, numeric, ranges, todayMs, nowMs, shown = PAGE, current = [];
+var inputs = {text: {}, ranges: {}};
+
+// ------------------------------------------------------------ расшифровка
+function b64(s) {
+  var bin = atob(s), out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function gunzipJson(bytes) {
+  var ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(ds).text());
+}
+async function unpack(p, pw) {
+  if (!p.enc) return gunzipJson(b64(p.d));
+  var km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  var key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64(p.s), iterations: p.it, hash: 'SHA-256'},
+    km, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  var buf = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(p.iv)}, key, b64(p.ct));
+  return gunzipJson(new Uint8Array(buf));
+}
+function store(op, v) {
+  try { return op === 'get' ? localStorage.getItem('mkt_pw') : op === 'set' ? localStorage.setItem('mkt_pw', v)
+        : localStorage.removeItem('mkt_pw'); } catch (e) { return null; }
+}
+
+async function start() {
+  var packed = JSON.parse($('#payload').textContent);
+  if (!window.DecompressionStream) {
+    document.body.innerHTML = '<p style="padding:20px">Этот браузер слишком старый. Открой страницу в свежем Chrome или Safari.</p>';
+    return;
+  }
+  if (!packed.enc) { init(await unpack(packed)); return; }
+  if (!window.crypto || !crypto.subtle) {
+    document.body.innerHTML = '<p style="padding:20px">Для расшифровки нужен защищённый адрес (https://).</p>';
+    return;
+  }
+  var saved = store('get');
+  if (saved) {
+    try { init(await unpack(packed, saved)); return; } catch (e) { store('del'); }
+  }
+  $('#lock').hidden = false;
+  $('#lockForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var btn = ev.target.querySelector('button'), err = $('#lockErr');
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'Расшифровка…';
+    try {
+      var pw = $('#pw').value;
+      var data = await unpack(packed, pw);
+      if ($('#remember').checked) store('set', pw);
+      $('#lock').hidden = true;
+      init(data);
+    } catch (e) {
+      err.textContent = 'Неверный пароль.';
+      btn.disabled = false; btn.textContent = 'Открыть';
+    }
+  });
+}
+
+// ------------------------------------------------------------ дни в продаже (как в программе)
+function ymd(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || '');
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function daysOnSale(c) {
+  var start = ymd((c.ld || '').slice(0, 10) || (c.fs || '').slice(0, 10));
+  if (start === null) return [null, false];
+  var end = c.en ? ymd(c.en) : todayMs;
+  if (end === null) return [null, false];
+  return [Math.max(0, Math.round((end - start) / 864e5)), !c.ld];
+}
+
+// ------------------------------------------------------------ фильтры (порт analysis.py)
+var NUM = '\\d+(?:[.,]\\d+)?';
+function fl(x) { return parseFloat(x.replace(',', '.')); }
+function makePred(key, text) {
+  var t = (text || '').trim();
+  if (!t) return null;
+  if (numeric.has(key)) {
+    var t2 = t.replace(/(\d)[ \u00a0](?=\d{3}\b)/g, '$1');
+    var m = new RegExp('^(' + NUM + ')\\s*[-\u2013\u2014]\\s*(' + NUM + ')$').exec(t2);
+    if (m) {
+      var lo = fl(m[1]), hi = fl(m[2]);
+      if (lo > hi) { var x = lo; lo = hi; hi = x; }
+      return {num: function (r) { return r != null && lo - 1e-9 <= r && r <= hi + 1e-9; }};
+    }
+    m = new RegExp('^(>=|<=|>|<|=)?\\s*(' + NUM + ')$').exec(t2);
+    if (m) {
+      var op = m[1] || '=', v = fl(m[2]);
+      var cmp = {'=': function (r) { return Math.abs(r - v) < 0.005; }, '>': function (r) { return r > v; },
+                 '<': function (r) { return r < v; }, '>=': function (r) { return r >= v; },
+                 '<=': function (r) { return r <= v; }}[op];
+      return {num: function (r) { return r != null && cmp(r); }};
+    }
+  }
+  return {tokens: t.toLowerCase().split(/\s+/)};
+}
+function bound(text) {
+  var t = (text || '').trim().replace(/(\d)[ \u00a0](?=\d)/g, '$1');
+  return new RegExp('^' + NUM + '$').test(t) ? fl(t) : null;
+}
+function makeRange(a, b) {
+  var lo = bound(a), hi = bound(b);
+  if (lo === null && hi === null) return null;
+  if (lo !== null && hi !== null && lo > hi) { var x = lo; lo = hi; hi = x; }
+  return function (r) { return r != null && (lo === null || r >= lo - 0.005) && (hi === null || r <= hi + 0.005); };
+}
+function rawOf(c, key) {
+  if (key === 'days') return c.days;
+  var i = nIdx[key];
+  return i === undefined ? null : c.n[i];
+}
+
+// ------------------------------------------------------------ выборка
+function sortList(list, i) {
+  var l = list.slice();
+  if (i === 0) return l.sort(function (a, b) { return a.r - b.r; });
+  var spec = [null,
+    [function (c) { return c.usd; }, true], [function (c) { return c.usd; }, false],
+    [function (c) { return c.yr; }, true], [function (c) { return c.yr; }, false],
+    [function (c) { return c.ld; }, true], [function (c) { return c.ld; }, false]][i];
+  var get = spec[0], desc = spec[1];
+  var miss = function (c) { var v = get(c); return v == null || v === ''; };
+  var have = l.filter(function (c) { return !miss(c); }), none = l.filter(miss);
+  have.sort(function (a, b) {
+    var x = get(a), y = get(b);
+    return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1);
+  });
+  return have.concat(none);
+}
+function selection() {
+  var tdays = D.times[$('#time').selectedIndex][1], list = cars;
+  if (tdays != null) {
+    var lim = nowMs - tdays * 864e5;
+    list = list.filter(function (c) { return c.fsMs != null && c.fsMs >= lim; });
+  }
+  var preds = [], k;
+  for (k in inputs.text) { var p = makePred(k, inputs.text[k].value); if (p) preds.push([k, p]); }
+  for (k in inputs.ranges) {
+    var r = makeRange(inputs.ranges[k][0].value, inputs.ranges[k][1].value);
+    if (r) preds.push([k, {num: r}]);
+  }
+  setBadge(preds.length);
+  if (preds.length) {
+    list = list.filter(function (c) {
+      for (var j = 0; j < preds.length; j++) {
+        var key = preds[j][0], p = preds[j][1];
+        if (p.tokens) {
+          var low = c.low[colIdx[key]];
+          for (var q = 0; q < p.tokens.length; q++) if (low.indexOf(p.tokens[q]) < 0) return false;
+        } else if (!p.num(rawOf(c, key))) return false;
+      }
+      return true;
+    });
+  }
+  return sortList(list, $('#sort').selectedIndex);
+}
+
+// ------------------------------------------------------------ статистика
+function statsOf(list) {
+  var active = 0, sold = 0, gone = 0, soldDays = [], est = 0, names = {}, di = colIdx.days, bi = colIdx.brand_model;
+  list.forEach(function (c) {
+    if (c.st === 'активно') active++; else if (c.st === 'продано') sold++; else if (c.st === 'удалено') gone++;
+    if (c.st === 'продано' && c.days != null) { soldDays.push(c.days); if (/\*$/.test(c.d[di])) est++; }
+    var bm = c.d[bi]; if (bm) names[bm] = (names[bm] || 0) + 1;
+  });
+  var top = Object.keys(names).map(function (n) { return [n, names[n]]; })
+    .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+  return {total: list.length, active: active, sold: sold, gone: gone, soldDays: soldDays, est: est, top: top};
+}
+function drawStats(s) {
+  $('#tiles').innerHTML =
+    '<div class="tile"><b>' + s.total + '</b><span>из ' + D.total + ' в базе</span></div>' +
+    '<div class="tile ok"><b>' + s.active + '</b><span>активных</span></div>' +
+    '<div class="tile sold"><b>' + s.sold + '</b><span>проданных</span></div>' +
+    '<div class="tile gone"><b>' + s.gone + '</b><span>удалённых</span></div>';
+  var lines = [];
+  if (!s.soldDays.length) {
+    lines.push('<div>Среднее время продажи: <span class="muted">нет проданных в выборке</span></div>');
+  } else {
+    var avg = s.soldDays.reduce(function (a, b) { return a + b; }, 0) / s.soldDays.length;
+    lines.push('<div>Среднее время продажи: <b>' + avg.toFixed(1) + ' дн.</b> <span class="muted">(по проданным: ' +
+      s.soldDays.length + (s.est ? ', из них от даты первого обнаружения: ' + s.est : '') + ')</span></div>');
+  }
+  if (s.top.length) {
+    var share = s.total ? ' (' + Math.round(s.top[0][1] * 100 / s.total) + '%)' : '';
+    var rest = s.top.slice(1).map(function (t) { return esc(t[0]) + ' — ' + t[1]; }).join('; ');
+    lines.push('<div>Чаще всего: <b>' + esc(s.top[0][0]) + '</b> — ' + s.top[0][1] + ' шт.' + share +
+      (rest ? '<div class="muted">далее: ' + rest + '</div>' : '') + '</div>');
+  }
+  $('#lines').innerHTML = lines.join('');
+}
+
+// ------------------------------------------------------------ таблица
+function drawTable() {
+  var di = colIdx.status, rows = current.slice(0, shown).map(function (c, i) {
+    return '<tr data-i="' + i + '">' + c.d.map(function (v, j) {
+      return '<td' + (j === di ? ' class="st-' + esc(c.st) + '"' : '') + '>' + esc(v) + '</td>';
+    }).join('') + '</tr>';
+  });
+  $('#tbody').innerHTML = rows.join('') ||
+    '<tr><td class="empty" colspan="' + D.cols.length + '">Ничего не найдено. Ослабь фильтры.</td></tr>';
+  $('#count').textContent = 'Показано ' + Math.min(shown, current.length) + ' из ' + current.length;
+  $('#more').hidden = shown >= current.length;
+}
+function render(resetPage) {
+  if (resetPage) shown = PAGE;
+  current = selection();
+  drawStats(statsOf(current));
+  drawTable();
+}
+function setBadge(n) { $('#toggleFilters').textContent = n ? 'Фильтры (' + n + ')' : 'Фильтры'; }
+
+// ------------------------------------------------------------ карточка
+function openCard(c) {
+  var title = c.d[colIdx.brand_model] || 'Объявление', yr = c.d[colIdx.year];
+  $('#cardTitle').textContent = title + (yr ? ' ' + yr : '');
+  $('#cardSub').textContent = 'Статус: ' + c.st + (c.ad ? '  ·  ID ' + c.ad : '');
+  var kv = D.cols.map(function (col, i) {
+    return c.d[i] === '' ? '' : '<div><small>' + esc(col[1]) + '</small><span>' + esc(c.d[i]) + '</span></div>';
+  }).join('');
+  var hist = c.h.length ? c.h.map(function (h) {
+    var det = (h[2] === '\u2014' && h[3] === '\u2014') ? '' : esc(h[2]) + ' \u2192 ' + esc(h[3]);
+    var extra = h[4] ? (det ? ' \u00b7 ' : '') + esc(h[4]) : '';
+    return '<div class="ev"><div class="evh"><b>' + esc(h[1]) + '</b><span>' + esc(h[0].slice(0, 16)) + '</span></div>' +
+      (det || extra ? '<div class="evd">' + det + extra + '</div>' : '') + '</div>';
+  }).join('') : '<div class="muted">Событий пока нет.</div>';
+  var safe = /^https?:\/\//i.test(c.u) ? c.u : '#';
+  $('#cardBody').innerHTML =
+    '<div class="kv">' + kv + '</div>' +
+    '<h3>История объявления</h3>' + hist +
+    '<h3>Описание продавца</h3><div class="desc">' + (c.ds ? esc(c.ds) : '<span class="muted">Описание не получено.</span>') + '</div>' +
+    '<div class="linkrow"><a href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">Открыть на AUTO.RIA</a></div>' +
+    '<div class="url">' + esc(c.u) + '</div>';
+  var dlg = $('#card');
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  $('#cardBody').scrollTop = 0; dlg.scrollTop = 0;
+}
+
+// ------------------------------------------------------------ сборка интерфейса
+function age(gen) {
+  var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(gen);
+  if (!m) return {text: '', old: false};
+  var d = Math.floor((nowMs - new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime()) / 864e5);
+  return {text: d <= 0 ? 'сегодня' : d === 1 ? 'вчера' : d + ' дн. назад', old: d >= 2};
+}
+function init(data) {
+  D = data; cars = D.cars; numeric = new Set(D.numeric); ranges = new Set(D.ranges);
+  D.cols.forEach(function (c, i) { colIdx[c[0]] = i; });
+  D.nkeys.forEach(function (k, i) { nIdx[k] = i; });
+  var d = new Date(); todayMs = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); nowMs = d.getTime();
+  cars.forEach(function (c) {
+    var r = daysOnSale(c); c.days = r[0];
+    c.d[colIdx.days] = r[0] === null ? '' : (r[1] ? r[0] + '*' : String(r[0]));
+    c.low = c.d.map(function (x) { return String(x).toLowerCase(); });
+    var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(c.fs || '');
+    c.fsMs = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
+  });
+
+  var a = age(D.generated);
+  $('#stamp').textContent = 'Данные на ' + D.generated.slice(0, 16) + (a.text ? ' (' + a.text + ')' : '');
+  if (a.old) $('#stamp').classList.add('old');
+
+  $('#time').innerHTML = D.times.map(function (t) { return '<option>' + esc(t[0]) + '</option>'; }).join('');
+  $('#time').selectedIndex = D.times.length - 1;                       // «За все время»
+  $('#sort').innerHTML = D.sorts.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('');
+
+  var grid = '';
+  D.cols.forEach(function (c) {
+    var k = c[0], label = esc(c[1]);
+    if (ranges.has(k)) {
+      grid += '<div><label>' + label + '</label><div class="pair"><input data-r="' + k + '" data-b="0" inputmode="decimal" placeholder="от">' +
+              '<input data-r="' + k + '" data-b="1" inputmode="decimal" placeholder="до"></div></div>';
+      return;
+    }
+    grid += '<div><label>' + label + '</label><input data-t="' + k + '" autocapitalize="off" autocomplete="off"></div>';
+  });
+  $('#fgrid').innerHTML = grid;
+  document.querySelectorAll('[data-t]').forEach(function (el) { inputs.text[el.dataset.t] = el; });
+  document.querySelectorAll('[data-r]').forEach(function (el) {
+    var k = el.dataset.r; inputs.ranges[k] = inputs.ranges[k] || [null, null];
+    inputs.ranges[k][+el.dataset.b] = el;
+  });
+
+  var thead = '<tr>' + D.cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr>';
+  $('#thead').innerHTML = thead;
+
+  var timer = null;
+  function later() { clearTimeout(timer); timer = setTimeout(function () { render(true); }, 250); }
+  $('#filters').addEventListener('input', later);
+  $('#time').addEventListener('change', function () { render(true); });
+  $('#sort').addEventListener('change', function () { render(true); });
+  $('#toggleFilters').addEventListener('click', function () { $('#filters').hidden = !$('#filters').hidden; });
+  $('#reset').addEventListener('click', function () {
+    document.querySelectorAll('#fgrid input').forEach(function (el) { el.value = ''; });
+    $('#time').selectedIndex = D.times.length - 1; $('#sort').selectedIndex = 0; render(true);
+  });
+  $('#more').addEventListener('click', function () { shown += PAGE; drawTable(); });
+  $('#tbody').addEventListener('click', function (ev) {
+    var tr = ev.target.closest('tr[data-i]'); if (tr) openCard(current[+tr.dataset.i]);
+  });
+  $('#cardClose').addEventListener('click', function () { $('#card').close ? $('#card').close() : $('#card').removeAttribute('open'); });
+  $('#card').addEventListener('click', function (ev) { if (ev.target === ev.currentTarget && ev.currentTarget.close) ev.currentTarget.close(); });
+
+  $('#app').hidden = false;
+  render(true);
+}
+
+start();
+})();
+</script>
+</body>
+</html>
